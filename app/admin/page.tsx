@@ -150,7 +150,7 @@ function StudentsTab({ students }: { students: AdminStudent[] }) {
               })}
             </div>
             {s.pin_reset_required ? (
-              <span className="muted">🔑 초기화됨 · 새 비밀번호 기다리는 중</span>
+              <span className="muted">초기화됨 · 새 비밀번호 기다리는 중</span>
             ) : (
               <ResetPinButton studentId={s.id} name={s.name} />
             )}
@@ -271,7 +271,7 @@ function MatchTab({ students }: { students: AdminStudent[] }) {
         점을 배우며 함께 자라는 사이예요. 누구와도 연합할 수 있으니 모임을 짤 때 재미로 참고해 주세요.
       </p>
       <section className="card">
-        <h2>💞 함께 연합할 짝 제안</h2>
+        <h2>함께 연합할 짝 제안</h2>
         <ul className="plain pairs">
           {pairs.map(({ a, b, score }) => (
             <li key={`${a.id}-${b.id}`}>
@@ -289,7 +289,7 @@ function MatchTab({ students }: { students: AdminStudent[] }) {
         )}
       </section>
       <section className="card">
-        <h2>🔎 한 사람씩 보기</h2>
+        <h2>한 사람씩 보기</h2>
         <ul className="plain">
           {ready.map((s) => {
             const { easy, growth } = matesOf(s, ready);

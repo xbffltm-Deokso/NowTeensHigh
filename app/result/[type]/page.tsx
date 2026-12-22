@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Mascot } from "@/components/Mascot";
 import { SetupError } from "@/components/SetupError";
 import { getCurrentStudent } from "@/lib/auth";
 import { hasDatabaseUrl, listResults } from "@/lib/db";
@@ -19,29 +20,30 @@ export default async function ResultPage({ params }: { params: Promise<{ type: s
   const view = viewResult(latest.result_json);
 
   return (
-    <main className="page">
-      <section className={`card result-hero ${type}`}>
-        <p>
-          {student.name}님의 {TESTS[type].title} 결과
-        </p>
-        <p className="big-emoji" aria-hidden="true">
-          {view.emoji}
-        </p>
+    <main className={`page ${type}`}>
+      <section className="photocard">
+        <div className="photo">
+          <p className="photo-label">
+            <span>{student.name}</span>
+            <span>{TESTS[type].title}</span>
+          </p>
+          <Mascot type={type} code={view.code} />
+        </div>
         <p className="result-code">{view.code}</p>
         <h1>{view.name}</h1>
-        <p>{view.tagline}</p>
+        <p className="tagline">{view.tagline}</p>
       </section>
 
       {view.notes.length > 0 && (
-        <section className="card">
+        <section className="card result-notes">
           {view.notes.map((note) => (
-            <p key={note}>✨ {note}</p>
+            <p key={note}>{note}</p>
           ))}
         </section>
       )}
 
       <section className="card">
-        <h2>📊 나의 점수</h2>
+        <h2>나의 점수</h2>
         <div className="bars">
           {view.bars.map((bar) => (
             <div key={bar.left}>
@@ -59,7 +61,7 @@ export default async function ResultPage({ params }: { params: Promise<{ type: s
       </section>
 
       <section className="card">
-        <h2>💪 내가 공동체에 더하는 강점</h2>
+        <h2>내가 공동체에 더하는 강점</h2>
         <ul>
           {view.strengths.map((s) => (
             <li key={s}>{s}</li>
@@ -68,12 +70,12 @@ export default async function ResultPage({ params }: { params: Promise<{ type: s
       </section>
 
       <section className="card">
-        <h2>🏫 함께하는 모임에서 나는</h2>
+        <h2>함께하는 모임에서 나는</h2>
         <p>{view.inClass}</p>
       </section>
 
       <section className="card">
-        <h2>🤝 {EASY_LABEL}</h2>
+        <h2>{EASY_LABEL}</h2>
         <div className="chips">
           {view.goodWith.map((match) => (
             <span key={match.code} className="chip">
@@ -85,7 +87,7 @@ export default async function ResultPage({ params }: { params: Promise<{ type: s
       </section>
 
       <section className="card">
-        <h2>🌿 {GROWTH_LABEL}</h2>
+        <h2>{GROWTH_LABEL}</h2>
         <p>
           나와 많이 다른 유형은 서로를 자라게 하는 {GROWTH_LABEL}예요. 내가 못 보던 것을 보여 주는 사람이니, 어떤 점이
           다른지 먼저 물어보고 들어 보세요.
@@ -93,7 +95,7 @@ export default async function ResultPage({ params }: { params: Promise<{ type: s
       </section>
 
       <section className="card">
-        <h2>🌱 더 깊이 연합하려면</h2>
+        <h2>더 깊이 연합하려면</h2>
         <p>{view.growth}</p>
       </section>
 

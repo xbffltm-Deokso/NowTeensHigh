@@ -18,7 +18,7 @@ export default async function CounselingPage() {
   return (
     <main className="page">
       <header className="topbar">
-        <h1>💌 고민상담</h1>
+        <h1>고민상담</h1>
         <Link className="button small ghost" href="/profile">
           내 프로필
         </Link>

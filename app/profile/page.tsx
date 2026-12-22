@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/actions";
+import { Mascot } from "@/components/Mascot";
 import { SetupError } from "@/components/SetupError";
 import { getCurrentStudent } from "@/lib/auth";
 import { COUNSELOR } from "@/lib/counseling";
@@ -23,7 +24,7 @@ export default async function ProfilePage() {
           <p className="muted">{student.birthdate}</p>
           <h1>
             {student.name}
-            {student.role === "teacher" ? " 선생님, 반가워요!" : "님, 안녕!"} 👋
+            {student.role === "teacher" ? " 선생님, 반가워요!" : "님, 안녕!"}
           </h1>
         </div>
         <form action={logoutAction}>
@@ -31,17 +32,19 @@ export default async function ProfilePage() {
         </form>
       </header>
 
-      <section className="card progress-card">
+      <section className="progress">
         <p>
           <strong>
             검사 {TEST_TYPES.length}개 중 {done}개 완료
           </strong>
         </p>
-        <div className="track" aria-hidden="true">
-          <div className="fill" style={{ width: `${(done / TEST_TYPES.length) * 100}%` }} />
+        <div className="slots" aria-hidden="true">
+          {TEST_TYPES.map((type, i) => (
+            <i key={type} className={i < done ? "on" : undefined} />
+          ))}
         </div>
-        <p className="muted">
-          {done === TEST_TYPES.length ? "모두 끝냈어요! 결과를 나누며 서로를 더 알아가 보세요. 🎉" : "정답은 없어요. 편하게 골라 보세요."}
+        <p>
+          {done === TEST_TYPES.length ? "모두 끝냈어요! 결과를 나누며 서로를 더 알아가 보세요." : "정답은 없어요. 편하게 골라 보세요."}
         </p>
       </section>
 
@@ -53,18 +56,19 @@ export default async function ProfilePage() {
         return (
           <section key={type} className={`card test-card ${type}`}>
             <div className="test-head">
-              <span className="test-emoji" aria-hidden="true">
-                {view?.emoji ?? info.emoji}
-              </span>
               <div>
                 <h2>{info.title}</h2>
                 {view ? (
-                  <p>
-                    <strong className="code">{view.code}</strong> {view.name}
-                  </p>
+                  <>
+                    <p className="test-code">{view.code}</p>
+                    <p>{view.name}</p>
+                  </>
                 ) : (
-                  <p className="muted">{info.description}</p>
+                  <p>{info.description}</p>
                 )}
+              </div>
+              <div className="test-face">
+                <Mascot type={type} code={view?.code ?? ""} hidden={!view} />
               </div>
             </div>
             {view ? (
@@ -97,8 +101,8 @@ export default async function ProfilePage() {
         );
       })}
 
-      <section className="card">
-        <h2>💌 고민상담</h2>
+      <section className="card letter">
+        <h2>고민상담</h2>
         <p className="muted">{COUNSELOR}께 마음을 나눠 보세요. 익명으로도 쓸 수 있어요.</p>
         <Link className="button ghost" href="/counseling">
           고민 나누기 · 답글 보기

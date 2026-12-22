@@ -40,7 +40,7 @@ export function LoginForm() {
 
       {step === "register" && (
         <p className="notice" role="status">
-          처음 왔네요, 반가워요! 🎉 이름과 생년월일이 맞는지 보고, 학생인지 선생님인지 고른 다음 비밀번호를
+          처음 왔네요, 반가워요! 이름과 생년월일이 맞는지 보고, 학생인지 선생님인지 고른 다음 비밀번호를
           한 번 더 입력해 주세요.
         </p>
       )}

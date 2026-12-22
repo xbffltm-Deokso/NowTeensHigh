@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { submitTestAction } from "@/app/actions";
+import { Mascot } from "@/components/Mascot";
 import type { QuizItem, TestType } from "@/lib/tests/types";
 
 interface Props {
@@ -46,7 +47,7 @@ export function QuizRunner({ type, title, guide, items }: Props) {
   }
 
   return (
-    <main className="page">
+    <main className={`page ${type}`}>
       <header className="topbar">
         <h1 className="quiz-title">{title}</h1>
         <Link className="button small ghost" href="/profile">
@@ -65,11 +66,14 @@ export function QuizRunner({ type, title, guide, items }: Props) {
         <div className="fill" style={{ width: `${(answered / items.length) * 100}%` }} />
       </div>
 
-      <section className="card quiz" key={index}>
-        <p className="muted">
+      <section className="quiz" key={index}>
+        <p className="quiz-count">
           {index + 1} / {items.length} · {guide}
         </p>
-        <h2 aria-live="polite">{item.text}</h2>
+        <div className="question">
+          <Mascot type={type} code="" hidden />
+          <h2 aria-live="polite">{item.text}</h2>
+        </div>
         <div className="options">
           {item.options.map((option) => (
             <button
@@ -99,7 +103,7 @@ export function QuizRunner({ type, title, guide, items }: Props) {
           disabled={index === 0 || pending}
           onClick={() => setIndex(index - 1)}
         >
-          ← 이전
+          이전
         </button>
         {isLast ? (
           <button type="button" className="button" disabled={answered < items.length || pending} onClick={submit}>
@@ -112,7 +116,7 @@ export function QuizRunner({ type, title, guide, items }: Props) {
             disabled={answers[index] === undefined}
             onClick={() => setIndex(index + 1)}
           >
-            다음 →
+            다음
           </button>
         )}
       </div>

@@ -1,3 +1,5 @@
+import { Mascot } from "@/components/Mascot";
+
 const HELP = {
   DATABASE_URL: "Neon 콘솔에서 복사한 Postgres 연결 문자열을 넣어 주세요.",
   ADMIN_PASSWORD: "관리자 페이지에 들어올 때 쓸 비밀번호를 정해 넣어 주세요.",
@@ -7,9 +9,7 @@ export function SetupError({ name }: { name: keyof typeof HELP }) {
   return (
     <main className="page">
       <section className="card center">
-        <p className="big-emoji" aria-hidden="true">
-          🔌
-        </p>
+        <Mascot type="disc" code="S" />
         <h1>설정이 필요해요</h1>
         <p>
           환경변수 <code>{name}</code>이(가) 없어서 화면을 열 수 없어요.
