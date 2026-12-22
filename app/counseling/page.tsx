@@ -28,8 +28,8 @@ export default async function CounselingPage() {
 
       <h2>내가 쓴 글</h2>
       {posts.length === 0 && <p className="card center">아직 쓴 글이 없어요.</p>}
-      {posts.map((post) => (
-        <article key={post.id} className="card">
+      {posts.map((post, i) => (
+        <article key={i} className="card">
           <p className="muted">
             {formatDate(post.created_at)} · {post.anonymous ? "익명" : "이름 공개"}
           </p>

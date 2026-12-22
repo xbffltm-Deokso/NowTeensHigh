@@ -1,15 +1,21 @@
 import Link from "next/link";
 import { adminLogoutAction } from "@/app/actions";
 import { AdminLoginForm } from "@/components/AdminLoginForm";
+import { MatePicker } from "@/components/MatePicker";
+import { NoteBlockButton } from "@/components/NoteBlockButton";
+import { NoteBubble } from "@/components/NoteBubble";
 import { ReplyForm } from "@/components/ReplyForm";
 import { ResetPinButton } from "@/components/ResetPinButton";
 import { SetupError } from "@/components/SetupError";
+import { TypeMap, type MapLink } from "@/components/TypeMap";
 import { isAdmin } from "@/lib/auth";
-import { hasDatabaseUrl, listCounselingPosts, listLatestResults, listStudents, type StudentRow } from "@/lib/db";
+import { hasDatabaseUrl, listAllNotes, listCounselingPosts, listLatestResults, listStudents, type StudentRow } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { EASY_LABEL, GROWTH_LABEL, matchLabel, matesOf, suggestPairs, type MatchStudent } from "@/lib/match";
+import { GENDER_LABELS } from "@/lib/gender";
+import { matesOf, toMatchStudents, type MatchStudent } from "@/lib/match";
 import { ROLES, ROLE_LABELS, isRole, type Role } from "@/lib/roles";
 import { TESTS, TEST_TYPES, groupKey, isTestType, viewResult, type TestResult, type TestType } from "@/lib/tests";
+import { buildGroups, hasAll, sharedTraits, similarity, toMapPeople, type MapPerson } from "@/lib/typemap";
 
 export const metadata = { title: "관리자 | 나 알기 너 알기" };
 
@@ -20,8 +26,10 @@ interface AdminStudent extends StudentRow {
 const TABS = [
   ["students", "참여자 목록"],
   ["groups", "유형별 보기"],
+  ["map", "유형 지도"],
   ["match", "연합 매칭"],
   ["counseling", "고민상담"],
+  ["notes", "익명 쪽지"],
 ] as const;
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -52,7 +60,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const test = isTestType(query.test) ? query.test : "mbti";
 
   return (
-    <main className="page wide">
+    <main className={tab === "map" ? "page wide map-page" : "page wide"}>
       <header className="topbar">
         <h1>관리자 페이지</h1>
         <form action={adminLogoutAction}>
@@ -68,6 +76,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </nav>
       {tab === "counseling" ? (
         <CounselingTab />
+      ) : tab === "notes" ? (
+        <NotesTab />
       ) : (
         <PeopleTabs tab={tab} role={role} test={test} selected={query.type} />
       )}
@@ -75,14 +85,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   );
 }
 
-/** 참여자 정보를 쓰는 세 탭. 학생/선생님 필터를 함께 쓴다. */
+/** 참여자 정보를 쓰는 탭들. 학생/선생님 필터를 함께 쓴다. */
 async function PeopleTabs({
   tab,
   role,
   test,
   selected,
 }: {
-  tab: "students" | "groups" | "match";
+  tab: "students" | "groups" | "map" | "match";
   role: Role | undefined;
   test: TestType;
   selected: string | string[] | undefined;
@@ -95,6 +105,7 @@ async function PeopleTabs({
     if (student) student.results[r.test_type] = r.result_json;
   }
   const students = role ? everyone.filter((s) => s.role === role) : everyone;
+  const people = toMapPeople(students, latest, true);
   const keep = tab === "groups" ? { tab, test } : { tab };
 
   return (
@@ -116,7 +127,8 @@ async function PeopleTabs({
       </nav>
       {tab === "students" && <StudentsTab students={students} />}
       {tab === "groups" && <GroupsTab students={students} role={role} test={test} selected={selected} />}
-      {tab === "match" && <MatchTab students={students} />}
+      {tab === "map" && <MapTab people={people} total={students.length} />}
+      {tab === "match" && <MatchTab people={people} />}
     </>
   );
 }
@@ -137,7 +149,12 @@ function StudentsTab({ students }: { students: AdminStudent[] }) {
         {students.map((s) => (
           <li key={s.id} className="card student">
             <div>
-              <strong>{s.name}</strong> <span className="muted">{s.birthdate}</span> <RoleBadge role={s.role} />
+              <strong>{s.name}</strong>{" "}
+              <span className="muted">
+                {s.birthdate}
+                {s.gender && ` · ${GENDER_LABELS[s.gender]}`}
+              </span>{" "}
+              <RoleBadge role={s.role} />
             </div>
             <div className="chips">
               {TEST_TYPES.map((t) => {
@@ -154,6 +171,7 @@ function StudentsTab({ students }: { students: AdminStudent[] }) {
             ) : (
               <ResetPinButton studentId={s.id} name={s.name} />
             )}
+            {s.role === "student" && <NoteBlockButton studentId={s.id} name={s.name} blocked={s.notes_blocked} />}
           </li>
         ))}
       </ul>
@@ -249,75 +267,81 @@ function NameList({ students }: { students: AdminStudent[] }) {
   );
 }
 
-function MatchTab({ students }: { students: AdminStudent[] }) {
-  const names = students.map((s) => s.name);
-  const ready: MatchStudent[] = students.flatMap((s) => {
-    const result = s.results.mbti;
-    if (result?.test !== "mbti") return [];
-    // 동명이인은 생년월일을 붙여 구분한다.
-    const duplicated = names.filter((n) => n === s.name).length > 1;
-    const name = duplicated ? `${s.name}(${s.birthdate})` : s.name;
-    return [{ id: s.id, name: s.role === "teacher" ? `${name} 선생님` : name, code: result.code }];
-  });
-  if (ready.length < 2) {
-    return <p className="card center">MBTI 스타일 검사를 끝낸 사람이 2명 이상이면 짝을 제안해 드려요.</p>;
-  }
-
-  const { pairs, leftover } = suggestPairs(ready);
+function MapTab({ people, total }: { people: MapPerson[]; total: number }) {
+  const links: Record<number, MapLink[]> = Object.fromEntries(
+    people.map((a) => [
+      a.id,
+      people
+        .filter((b) => b.id !== a.id)
+        .map((b) => ({ id: b.id, score: similarity(a, b), shared: sharedTraits(a, b) }))
+        .filter((l) => l.shared.length > 0)
+        .sort((x, y) => y.score - x.score),
+    ]),
+  );
+  const waiting = total - people.filter(hasAll).length;
   return (
     <>
-      <p className="muted">
-        MBTI 검사를 끝낸 {ready.length}명 기준이에요. {EASY_LABEL}은 금방 편해지는 사이, {GROWTH_LABEL}는 서로 다른
-        점을 배우며 함께 자라는 사이예요. 누구와도 연합할 수 있으니 모임을 짤 때 재미로 참고해 주세요.
-      </p>
-      <section className="card">
-        <h2>함께 연합할 짝 제안</h2>
-        <ul className="plain pairs">
-          {pairs.map(({ a, b, score }) => (
-            <li key={`${a.id}-${b.id}`}>
-              <span>
-                {a.name} <strong className="code">{a.code}</strong> × {b.name} <strong className="code">{b.code}</strong>
-              </span>
-              <span className={`badge ${score >= 3 ? "easy" : "growth"}`}>{matchLabel(score)}</span>
-            </li>
-          ))}
-        </ul>
-        {leftover && (
-          <p className="muted">
-            인원이 홀수예요. {leftover.name}({leftover.code})님은 한 짝에 함께 넣어 3명으로 만들어 주세요.
-          </p>
-        )}
-      </section>
-      <section className="card">
-        <h2>한 사람씩 보기</h2>
-        <ul className="plain">
-          {ready.map((s) => {
-            const { easy, growth } = matesOf(s, ready);
-            return (
-              <li key={s.id}>
-                <strong>{s.name}</strong> <span className="muted">{s.code}</span>
-                <MateRow label={EASY_LABEL} kind="easy" mates={easy} />
-                <MateRow label={GROWTH_LABEL} kind="growth" mates={growth} />
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <TypeMap people={people} groups={buildGroups(people)} links={links} />
+      {waiting > 0 && (
+        <p className="muted">세 검사를 아직 다 끝내지 않은 {waiting}명은 “세 검사 함께”에 나오지 않아요.</p>
+      )}
     </>
   );
 }
 
-function MateRow({ label, kind, mates }: { label: string; kind: "easy" | "growth"; mates: MatchStudent[] }) {
-  if (mates.length === 0) return null;
+function MatchTab({ people }: { people: MapPerson[] }) {
+  const ready = toMatchStudents(people);
+  if (ready.length < 2) {
+    return <p className="card center">MBTI 스타일 검사를 끝낸 사람이 2명 이상이면 보여 드려요.</p>;
+  }
+  const withCode = (s: MatchStudent) => `${s.name} ${s.code}`;
   return (
-    <div className="chips mates">
-      <span className="muted">{label}</span>
-      {mates.map((m) => (
-        <span key={m.id} className={`badge ${kind}`}>
-          {m.name} {m.code}
-        </span>
+    <MatePicker
+      people={ready.map((s) => {
+        const { easy, growth } = matesOf(s, ready);
+        return { id: s.id, name: withCode(s), mates: { easy: easy.map(withCode), growth: growth.map(withCode) } };
+      })}
+    />
+  );
+}
+
+async function NotesTab() {
+  const notes = await listAllNotes();
+  if (notes.length === 0) return <p className="card center">아직 주고받은 쪽지가 없어요.</p>;
+  const threads = new Map<number, typeof notes>();
+  for (const note of notes) threads.set(note.thread_id, [...(threads.get(note.thread_id) ?? []), note]);
+  // 마지막 쪽지가 최근인 대화부터
+  const sorted = [...threads.values()].sort((a, b) => b[b.length - 1].id - a[a.length - 1].id);
+  return (
+    <>
+      <p className="muted">
+        대화 {sorted.length}개 · 쪽지 {notes.length}통 · 학생들에게는 서로 이름이 보이지 않아요.
+      </p>
+      {sorted.map((thread) => (
+        <article key={thread[0].thread_id} className="card">
+          <h2>
+            {thread[0].starter} ↔ {thread[0].receiver}{" "}
+            {thread[0].ended && <span className="badge">그만둔 대화</span>}
+          </h2>
+          <ol className="note-thread">
+            {thread.map((m) => (
+              <NoteBubble key={m.id} note={m} who={m.sender} right={!m.by_starter} />
+            ))}
+          </ol>
+          <div className="note-people">
+            {[
+              { id: thread[0].starter_id, name: thread[0].starter, blocked: thread[0].starter_blocked },
+              { id: thread[0].receiver_id, name: thread[0].receiver, blocked: thread[0].receiver_blocked },
+            ].map((p) => (
+              <div key={p.id}>
+                <strong>{p.name}</strong>
+                <NoteBlockButton studentId={p.id} name={p.name} blocked={p.blocked} />
+              </div>
+            ))}
+          </div>
+        </article>
       ))}
-    </div>
+    </>
   );
 }
 

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/actions";
+import { GenderPicker } from "@/components/GenderPicker";
 import { Mascot } from "@/components/Mascot";
 import { SetupError } from "@/components/SetupError";
 import { getCurrentStudent } from "@/lib/auth";
 import { COUNSELOR } from "@/lib/counseling";
-import { hasDatabaseUrl, listResults } from "@/lib/db";
+import { hasDatabaseUrl, listOwnNoteThreads, listResults } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { TESTS, TEST_TYPES, viewResult } from "@/lib/tests";
 
@@ -14,7 +15,12 @@ export default async function ProfilePage() {
   const student = await getCurrentStudent();
   if (!student) redirect("/");
 
-  const results = await listResults(student.id);
+  const isStudent = student.role === "student";
+  const [results, threads] = await Promise.all([
+    listResults(student.id),
+    isStudent ? listOwnNoteThreads(student.id) : [],
+  ]);
+  const unread = threads.reduce((sum, t) => sum + t.unread, 0);
   const done = TEST_TYPES.filter((type) => results.some((r) => r.test_type === type)).length;
 
   return (
@@ -24,7 +30,7 @@ export default async function ProfilePage() {
           <p className="muted">{student.birthdate}</p>
           <h1>
             {student.name}
-            {student.role === "teacher" ? " 선생님, 반가워요!" : "님, 안녕!"}
+            {student.role === "teacher" ? " 선생님, 반가워요!" : ", 안녕!"}
           </h1>
         </div>
         <form action={logoutAction}>
@@ -89,8 +95,8 @@ export default async function ProfilePage() {
               <details>
                 <summary>지난 기록 {history.length - 1}개</summary>
                 <ul className="plain">
-                  {history.slice(1).map((r) => (
-                    <li key={r.id}>
+                  {history.slice(1).map((r, i) => (
+                    <li key={i}>
                       {formatDate(r.created_at)} · <strong>{viewResult(r.result_json).code}</strong>
                     </li>
                   ))}
@@ -101,12 +107,45 @@ export default async function ProfilePage() {
         );
       })}
 
+      <section className="card">
+        <h2>비슷한 유형 · 다른 유형</h2>
+        <p className="muted">나와 비슷한 사람을 찾고, 나와 다른 친구를 대하는 팁도 읽어 보세요.</p>
+        <Link className="button" href="/similar">
+          찾아보기
+        </Link>
+      </section>
+
+      <section className="card">
+        <h2>연합 매칭</h2>
+        <p className="muted">나와 친해지기 쉬운 짝과 성장 메이트를 모두 보여 드려요.</p>
+        <Link className="button" href="/match">
+          나의 짝 보기
+        </Link>
+      </section>
+
+      {isStudent && (
+        <section className="card">
+          <h2>
+            익명 쪽지 {unread > 0 && <span className="badge easy">새 쪽지 {unread}</span>}
+          </h2>
+          <p className="muted">친구 한 명에게 무작위로 전해져요. 이름 없이 이야기를 나눠 보세요.</p>
+          <Link className="button" href="/notes">
+            쪽지 쓰기 · 답장 보기
+          </Link>
+        </section>
+      )}
+
       <section className="card letter">
         <h2>고민상담</h2>
         <p className="muted">{COUNSELOR}께 마음을 나눠 보세요. 익명으로도 쓸 수 있어요.</p>
         <Link className="button ghost" href="/counseling">
           고민 나누기 · 답글 보기
         </Link>
+      </section>
+
+      <section className="card">
+        <h2>내 정보</h2>
+        <GenderPicker gender={student.gender} />
       </section>
     </main>
   );

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { loginAction, type LoginState } from "@/app/actions";
+import { GENDERS, GENDER_LABELS, type Gender } from "@/lib/gender";
 import { ROLES, ROLE_LABELS, type Role } from "@/lib/roles";
 
 const initialState: LoginState = { step: "login" };
@@ -22,6 +23,7 @@ export function LoginForm() {
   const [pin, setPin] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
   const [role, setRole] = useState<Role>();
+  const [gender, setGender] = useState<Gender>();
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -65,6 +67,25 @@ export function LoginForm() {
                 onClick={() => setRole(r)}
               >
                 {ROLE_LABELS[r]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {step === "register" && (
+        <div className="role-picker" role="group" aria-label="성별">
+          <strong>성별 (안 골라도 돼요)</strong>
+          <input type="hidden" name="gender" value={gender ?? ""} />
+          <div className="row">
+            {GENDERS.map((g) => (
+              <button
+                key={g}
+                type="button"
+                className={`option center${gender === g ? " selected" : ""}`}
+                aria-pressed={gender === g}
+                onClick={() => setGender(gender === g ? undefined : g)}
+              >
+                {GENDER_LABELS[g]}
               </button>
             ))}
           </div>

@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { db } from "./db";
+import type { Gender } from "./gender";
 import type { Role } from "./roles";
 
 const STUDENT_COOKIE = "nt_session";
@@ -114,6 +115,8 @@ export interface CurrentStudent {
   name: string;
   birthdate: string;
   role: Role;
+  gender: Gender | null;
+  notes_blocked: boolean;
 }
 
 export const getCurrentStudent = cache(async (): Promise<CurrentStudent | null> => {
@@ -121,7 +124,7 @@ export const getCurrentStudent = cache(async (): Promise<CurrentStudent | null> 
   if (!token) return null;
   const sql = await db();
   const rows = await sql`
-    SELECT st.id, st.name, st.birthdate::text AS birthdate, st.role
+    SELECT st.id, st.name, st.birthdate::text AS birthdate, st.role, st.gender, st.notes_blocked
     FROM sessions s JOIN students st ON st.id = s.student_id
     WHERE s.token_hash = ${studentTokenHash(token)} AND s.role = 'student' AND s.expires_at > now()`;
   return (rows[0] as CurrentStudent | undefined) ?? null;
