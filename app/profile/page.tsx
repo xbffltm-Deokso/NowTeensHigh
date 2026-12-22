@@ -1,0 +1,109 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { logoutAction } from "@/app/actions";
+import { SetupError } from "@/components/SetupError";
+import { getCurrentStudent } from "@/lib/auth";
+import { COUNSELOR } from "@/lib/counseling";
+import { hasDatabaseUrl, listResults } from "@/lib/db";
+import { formatDate } from "@/lib/format";
+import { TESTS, TEST_TYPES, viewResult } from "@/lib/tests";
+
+export default async function ProfilePage() {
+  if (!hasDatabaseUrl()) return <SetupError name="DATABASE_URL" />;
+  const student = await getCurrentStudent();
+  if (!student) redirect("/");
+
+  const results = await listResults(student.id);
+  const done = TEST_TYPES.filter((type) => results.some((r) => r.test_type === type)).length;
+
+  return (
+    <main className="page">
+      <header className="topbar">
+        <div>
+          <p className="muted">{student.birthdate}</p>
+          <h1>
+            {student.name}
+            {student.role === "teacher" ? " 선생님, 반가워요!" : "님, 안녕!"} 👋
+          </h1>
+        </div>
+        <form action={logoutAction}>
+          <button className="button small ghost">로그아웃</button>
+        </form>
+      </header>
+
+      <section className="card progress-card">
+        <p>
+          <strong>
+            검사 {TEST_TYPES.length}개 중 {done}개 완료
+          </strong>
+        </p>
+        <div className="track" aria-hidden="true">
+          <div className="fill" style={{ width: `${(done / TEST_TYPES.length) * 100}%` }} />
+        </div>
+        <p className="muted">
+          {done === TEST_TYPES.length ? "모두 끝냈어요! 결과를 나누며 서로를 더 알아가 보세요. 🎉" : "정답은 없어요. 편하게 골라 보세요."}
+        </p>
+      </section>
+
+      {TEST_TYPES.map((type) => {
+        const info = TESTS[type];
+        const history = results.filter((r) => r.test_type === type);
+        const latest = history[0];
+        const view = latest && viewResult(latest.result_json);
+        return (
+          <section key={type} className={`card test-card ${type}`}>
+            <div className="test-head">
+              <span className="test-emoji" aria-hidden="true">
+                {view?.emoji ?? info.emoji}
+              </span>
+              <div>
+                <h2>{info.title}</h2>
+                {view ? (
+                  <p>
+                    <strong className="code">{view.code}</strong> {view.name}
+                  </p>
+                ) : (
+                  <p className="muted">{info.description}</p>
+                )}
+              </div>
+            </div>
+            {view ? (
+              <div className="row">
+                <Link className="button" href={`/result/${type}`}>
+                  결과 보기
+                </Link>
+                <Link className="button ghost" href={`/test/${type}`}>
+                  다시 하기
+                </Link>
+              </div>
+            ) : (
+              <Link className="button" href={`/test/${type}`}>
+                시작하기 · {info.items.length}문항
+              </Link>
+            )}
+            {history.length > 1 && (
+              <details>
+                <summary>지난 기록 {history.length - 1}개</summary>
+                <ul className="plain">
+                  {history.slice(1).map((r) => (
+                    <li key={r.id}>
+                      {formatDate(r.created_at)} · <strong>{viewResult(r.result_json).code}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        );
+      })}
+
+      <section className="card">
+        <h2>💌 고민상담</h2>
+        <p className="muted">{COUNSELOR}께 마음을 나눠 보세요. 익명으로도 쓸 수 있어요.</p>
+        <Link className="button ghost" href="/counseling">
+          고민 나누기 · 답글 보기
+        </Link>
+      </section>
+    </main>
+  );
+}
